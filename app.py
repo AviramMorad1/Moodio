@@ -46,35 +46,50 @@ def load_model():
 
     fold_dir = Path("results_aug") / f"fold_{BEST_FOLD}"
     _wav2vec2.load_state_dict(
-        torch.load(fold_dir / "wav2vec2_best.pt", map_location=device)
+        torch.load(fold_dir / "wav2vec2_best.pt", map_location=device, weights_only=True)
     )
 
     _clf = Classifier().to(device)
     _clf.load_state_dict(
-        torch.load(fold_dir / "classifier_best.pt", map_location=device)
+        torch.load(fold_dir / "classifier_best.pt", map_location=device, weights_only=True)
     )
 
     _wav2vec2.eval()
+    _avg_pool.eval()
     _clf.eval()
     print("Model ready.")
     return _wav2vec2, _avg_pool, _clf
 
 
-wav2vec2, avg_pool, clf = load_model()
+_wav2vec2 = None
+_avg_pool  = None
+_clf       = None
+
+def _ensure_model():
+    global _wav2vec2, _avg_pool, _clf
+    if _wav2vec2 is None:
+        _wav2vec2, _avg_pool, _clf = load_model()
 
 # ── Inference ─────────────────────────────────────────────────────────────────
 
 def infer(audio_tuple):
+    _ensure_model()
+
     if audio_tuple is None:
         return None
 
     sample_rate, audio = audio_tuple
 
-    audio = audio.astype(np.float32)
+    if np.issubdtype(audio.dtype, np.integer):
+        int_max = np.iinfo(audio.dtype).max
+        audio = audio.astype(np.float32) / int_max
+    else:
+        audio = audio.astype(np.float32)
     if audio.ndim == 2:          # (T, C) stereo → mono
         audio = audio.mean(axis=1)
-    if np.abs(audio).max() > 1.0:  # int16 input → normalize to [-1, 1]
-        audio = audio / 32768.0
+
+    if len(audio) == 0:
+        return None
 
     if sample_rate != TARGET_SR:
         target_len = int(len(audio) * TARGET_SR / sample_rate)
@@ -84,9 +99,9 @@ def infer(audio_tuple):
     lens = torch.tensor([1.0]).to(device)
 
     with torch.no_grad():
-        feats  = wav2vec2(wav)
-        pooled = avg_pool(feats, lens).view(1, -1)
-        logits = clf(pooled).squeeze(0)
+        feats  = _wav2vec2(wav)
+        pooled = _avg_pool(feats, lens).view(1, -1)
+        logits = _clf(pooled).squeeze(0)
         probs  = torch.softmax(logits, dim=-1).cpu().numpy()
 
     return {label: float(p) for label, p in zip(LABEL_NAMES, probs)}

@@ -2,6 +2,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 import numpy as np
+import soundfile as sf
 import torch
 import torch.nn as nn
 from pathlib import Path
@@ -70,30 +71,41 @@ def _ensure_model():
     if _wav2vec2 is None:
         _wav2vec2, _avg_pool, _clf = load_model()
 
-# ── Inference ─────────────────────────────────────────────────────────────────
+# ── Preprocessing ─────────────────────────────────────────────────────────────
 
-def infer(audio_tuple):
-    _ensure_model()
-
-    if audio_tuple is None:
-        return None
-
-    sample_rate, audio = audio_tuple
-
+def preprocess_audio(sample_rate: int, audio: np.ndarray) -> np.ndarray:
+    """Match the preprocessing applied to Records_16k/ before training:
+    float32 in [-1, 1], mono, 16 kHz."""
+    # Normalize to float32 in [-1, 1] — same as sf.read(..., dtype="float32")
     if np.issubdtype(audio.dtype, np.integer):
-        int_max = np.iinfo(audio.dtype).max
-        audio = audio.astype(np.float32) / int_max
+        audio = audio.astype(np.float32) / np.iinfo(audio.dtype).max
     else:
         audio = audio.astype(np.float32)
-    if audio.ndim == 2:          # (T, C) stereo → mono
+
+    # Stereo → mono
+    if audio.ndim == 2:
         audio = audio.mean(axis=1)
 
-    if len(audio) == 0:
-        return None
-
+    # Resample to 16 kHz
     if sample_rate != TARGET_SR:
         target_len = int(len(audio) * TARGET_SR / sample_rate)
         audio = scipy_signal.resample(audio, target_len)
+
+    return audio
+
+# ── Inference ─────────────────────────────────────────────────────────────────
+
+def infer(audio_path: str | None):
+    _ensure_model()
+
+    if audio_path is None:
+        return None
+
+    audio, sample_rate = sf.read(audio_path, dtype="float32")
+    audio = preprocess_audio(sample_rate, audio)
+
+    if len(audio) == 0:
+        return None
 
     wav  = torch.from_numpy(np.ascontiguousarray(audio)).unsqueeze(0).to(device)
     lens = torch.tensor([1.0]).to(device)
@@ -111,368 +123,146 @@ import gradio as gr
 # ── CSS (global Gradio overrides) ─────────────────────────────────────────────
 
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&family=IBM+Plex+Mono&display=swap');
-body, .gradio-container { font-family: 'Source Sans Pro', system-ui, sans-serif !important; }
-.gradio-container { background: #f3f4f6 !important; padding: 0 !important; max-width: 100% !important; }
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+/* ── Canvas ──────────────────────────────────────────────────────────────── */
+body, .gradio-container {
+    font-family: system-ui, -apple-system, sans-serif !important;
+    color: #15171c;
+}
+.gradio-container {
+    background: #f6f5f2 !important;
+    background-image:
+        radial-gradient(ellipse 70% 45% at 50% -6%, rgba(59,130,246,0.06), transparent 60%);
+    padding: 0 !important;
+    max-width: 100% !important;
+}
 .main { padding: 0 !important; }
 footer { display: none !important; }
-.moodio-body { max-width: 900px; margin: 0 auto; padding: 40px 56px 80px; }
-.moodio-section-label {
-    font-size: 11px; font-weight: 700; color: #6a7282;
-    text-transform: uppercase; letter-spacing: 1px;
-    display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
-}
-.moodio-section-label::after {
-    content: ''; flex: 1; height: 1px; background: #e5e7eb;
-}
-"""
 
-# ── Hero HTML ─────────────────────────────────────────────────────────────────
+#moodio-app { max-width: 560px; margin: 0 auto; padding: 84px 28px 120px; }
 
-HERO_HTML = """
-<style>
-.moodio-hero {
-    background: linear-gradient(135deg, #101828 0%, #0b0f19 60%, #0d1a3a 100%);
-    padding: 52px 56px 44px;
-    color: #fff;
-    position: relative;
-    overflow: hidden;
-    font-family: 'Source Sans Pro', system-ui, sans-serif;
-}
-.moodio-hero::before {
-    content: '';
-    position: absolute; inset: 0;
-    background: radial-gradient(ellipse 60% 80% at 80% 50%, rgba(21,93,252,0.12) 0%, transparent 70%);
-    pointer-events: none;
-}
-.moodio-waveform {
-    position: absolute; right: 56px; top: 50%; transform: translateY(-50%);
-    display: flex; align-items: center; gap: 4px; opacity: 0.15;
-}
-.moodio-waveform .wb {
-    width: 4px; border-radius: 2px; background: #fff;
-    animation: moodioWave 1.4s ease-in-out infinite alternate;
-}
-@keyframes moodioWave { 0% { transform: scaleY(0.15); } 100% { transform: scaleY(1); } }
-.moodio-hero-logo { font-size: 13px; color: #6a7282; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
-.moodio-hero h1 {
-    font-size: 52px; font-weight: 700; line-height: 1.1;
-    letter-spacing: -1px; margin-bottom: 12px;
-    background: linear-gradient(to right, #fff 0%, #a5b4fc 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    font-family: 'Source Sans Pro', system-ui, sans-serif;
-}
-.moodio-hero h1 em { font-style: normal; -webkit-text-fill-color: #ffd210; }
-.moodio-hero p { font-size: 16px; color: #9ca3af; max-width: 440px; line-height: 1.6; margin-bottom: 24px; }
-.moodio-hero-tags { display: flex; gap: 8px; flex-wrap: wrap; }
-.moodio-tag {
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
-    color: #9ca3af; font-size: 12px; padding: 4px 12px; border-radius: 4px;
+/* ── Header / signature ──────────────────────────────────────────────────── */
+.moodio-eyebrow {
     font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 500; letter-spacing: 3.5px;
+    text-transform: uppercase; color: #8a8d93; margin-bottom: 18px;
 }
-.moodio-tag.accent { border-color: rgba(21,93,252,0.5); color: #93b4ff; }
-</style>
-<div class="moodio-hero">
-  <div class="moodio-waveform" aria-hidden="true">
-    <div class="wb" style="height:40px;animation-delay:0.00s"></div>
-    <div class="wb" style="height:60px;animation-delay:0.07s"></div>
-    <div class="wb" style="height:90px;animation-delay:0.14s"></div>
-    <div class="wb" style="height:120px;animation-delay:0.21s"></div>
-    <div class="wb" style="height:150px;animation-delay:0.28s"></div>
-    <div class="wb" style="height:180px;animation-delay:0.35s"></div>
-    <div class="wb" style="height:160px;animation-delay:0.28s"></div>
-    <div class="wb" style="height:130px;animation-delay:0.21s"></div>
-    <div class="wb" style="height:100px;animation-delay:0.14s"></div>
-    <div class="wb" style="height:70px;animation-delay:0.07s"></div>
-    <div class="wb" style="height:50px;animation-delay:0.00s"></div>
-    <div class="wb" style="height:70px;animation-delay:0.07s"></div>
-    <div class="wb" style="height:100px;animation-delay:0.14s"></div>
-    <div class="wb" style="height:130px;animation-delay:0.21s"></div>
-    <div class="wb" style="height:160px;animation-delay:0.28s"></div>
-    <div class="wb" style="height:180px;animation-delay:0.35s"></div>
-    <div class="wb" style="height:150px;animation-delay:0.28s"></div>
-    <div class="wb" style="height:120px;animation-delay:0.21s"></div>
-    <div class="wb" style="height:90px;animation-delay:0.14s"></div>
-    <div class="wb" style="height:60px;animation-delay:0.07s"></div>
-  </div>
-  <div class="moodio-hero-logo"><span>🎙</span> Speech Emotion Recognition &nbsp;·&nbsp; Hebrew</div>
-  <h1><em>Mood</em>io</h1>
-  <p>Detect emotion in Hebrew speech using a fine-tuned wav2vec2 model. Record your voice or upload an audio file.</p>
-  <div class="moodio-hero-tags">
-    <span class="moodio-tag accent">wav2vec2-IEMOCAP</span>
-    <span class="moodio-tag">Hebrew SER</span>
-    <span class="moodio-tag">64.1% accuracy</span>
-    <span class="moodio-tag">SpeechBrain</span>
-  </div>
-</div>
+.moodio-wordmark {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 64px; font-weight: 700; line-height: 1;
+    letter-spacing: -2.5px; color: #15171c; margin: 0;
+}
+.moodio-wordmark .dot { color: #f5a312; }
+.moodio-spectrum {
+    position: relative; height: 4px; border-radius: 2px; margin: 26px 0 14px;
+    background: linear-gradient(90deg, #2563eb 0%, #f5a312 50%, #dc2626 100%);
+    overflow: hidden;
+}
+.moodio-spectrum::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent);
+    transform: translateX(-100%);
+    animation: moodioSheen 4.5s ease-in-out infinite;
+}
+@keyframes moodioSheen { 0% { transform: translateX(-100%); } 55%,100% { transform: translateX(200%); } }
+.moodio-scale {
+    display: flex; justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    letter-spacing: 2px; text-transform: uppercase; font-weight: 500;
+    margin-bottom: 30px;
+}
+.moodio-scale span:nth-child(1) { color: #2563eb; }
+.moodio-scale span:nth-child(2) { color: #c47e0a; }
+.moodio-scale span:nth-child(3) { color: #dc2626; }
+.moodio-lede {
+    font-size: 15px; line-height: 1.6; color: #5b6068; max-width: 420px; margin: 0 0 40px;
+}
+
+/* ── Gradio component overrides (scoped) ─────────────────────────────────── */
+#moodio-app .block, #moodio-app .form,
+#moodio-app .gr-group, #moodio-app .gradio-group {
+    background: transparent !important; border: none !important; box-shadow: none !important;
+}
+#moodio-app label, #moodio-app .label-wrap span,
+#moodio-app span[data-testid="block-info"] {
+    color: #6b7078 !important; font-family: 'IBM Plex Mono', monospace !important;
+    font-size: 11px !important; letter-spacing: 0.5px !important;
+}
+#moodio-audio {
+    background: #ffffff !important;
+    border: 1px solid #e4e2dc !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+#moodio-audio:hover { border-color: #cfccc3 !important; box-shadow: 0 4px 16px -8px rgba(0,0,0,0.12) !important; }
+
+#moodio-btn {
+    background: #15171c !important; color: #ffffff !important;
+    font-family: 'Space Grotesk', sans-serif !important;
+    font-weight: 700 !important; font-size: 15px !important; letter-spacing: -0.2px;
+    border: none !important; border-radius: 12px !important;
+    box-shadow: 0 8px 22px -12px rgba(0,0,0,0.5) !important;
+    transition: transform .15s ease, box-shadow .25s ease, background .2s ease;
+}
+#moodio-btn:hover {
+    transform: translateY(-1px); background: #000 !important;
+    box-shadow: 0 12px 28px -10px rgba(245,163,18,0.4), 0 0 0 1px rgba(245,163,18,0.5) !important;
+}
+
+#moodio-out {
+    background: #ffffff !important;
+    border: 1px solid #e4e2dc !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
+    margin-top: 8px;
+}
+/* Top predicted class (large heading inside the Label) */
+#moodio-out .output-class, #moodio-out .label-wrap > span:first-child {
+    color: #15171c !important; font-family: 'Space Grotesk', sans-serif !important;
+}
+/* Per-class confidence rows */
+#moodio-out .bar { background: linear-gradient(90deg, #2563eb, #f5a312) !important; opacity: 1 !important; }
+#moodio-out .label-wrap .label, #moodio-out .label-wrap span {
+    color: #15171c !important; font-weight: 500 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .moodio-spectrum::after { animation: none; }
+}
+@media (max-width: 600px) {
+    #moodio-app { padding: 56px 20px 80px; }
+    .moodio-wordmark { font-size: 48px; }
+}
 """
 
-REPORT_HTML = """
-<style>
-.moodio-report { font-family: 'Source Sans Pro', system-ui, sans-serif; margin-top: 8px; }
-/* Divider */
-.moodio-divider { border: none; border-top: 1px solid #e5e7eb; margin: 40px 0; }
-/* Stat grid */
-.moodio-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 32px; }
-.moodio-stat {
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
-    padding: 18px 16px; box-shadow: rgba(0,0,0,0.04) 0px 1px 2px;
-    position: relative; overflow: hidden;
-}
-.moodio-stat::after {
-    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
-    background: linear-gradient(to right, #155dfc, #4f7dff); border-radius: 0 0 10px 10px;
-}
-.moodio-stat.green::after { background: linear-gradient(to right, #16a34a, #4ade80); }
-.moodio-stat-val { font-size: 26px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; color: #000; line-height: 1; }
-.moodio-stat-key { font-size: 12px; color: #6a7282; margin-top: 6px; }
-.moodio-stat-sub { font-size: 11px; color: #99a1af; margin-top: 2px; }
-.moodio-stat-gain { font-size: 12px; color: #16a34a; font-weight: 700; margin-top: 4px; }
-/* Progression chart */
-.moodio-prog-card {
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
-    box-shadow: rgba(0,0,0,0.04) 0px 1px 2px; overflow: hidden; margin-bottom: 32px;
-}
-.moodio-prog-head {
-    padding: 16px 20px; border-bottom: 1px solid #f3f4f6;
-    display: flex; align-items: center; justify-content: space-between;
-}
-.moodio-prog-head-title { font-size: 14px; font-weight: 600; }
-.moodio-prog-head-sub { font-size: 12px; color: #6a7282; }
-.moodio-prog-row { display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
-.moodio-prog-row:hover { background: #fafafa; }
-.moodio-prog-row.best { background: #f0f5ff; }
-.moodio-prog-num { width: 20px; font-size: 11px; color: #99a1af; text-align: center; font-family: 'IBM Plex Mono', monospace; }
-.moodio-prog-num.best-num { color: #155dfc; font-weight: 700; }
-.moodio-prog-name { width: 220px; font-size: 13px; color: #4a5565; }
-.moodio-prog-name.best-name { color: #155dfc; font-weight: 600; }
-.moodio-prog-bar-bg { flex: 1; height: 10px; background: #f3f4f6; border-radius: 5px; overflow: hidden; }
-.moodio-prog-bar { height: 100%; border-radius: 5px; background: #d1d5dc; animation: moodioGrow 0.7s cubic-bezier(0.22,1,0.36,1) both; }
-.moodio-prog-bar.best-bar { background: linear-gradient(to right, #155dfc, #4f7dff); }
-@keyframes moodioGrow { from { width: 0 !important; } }
-.moodio-prog-acc { width: 48px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #6a7282; }
-.moodio-prog-acc.best-acc { color: #155dfc; font-weight: 700; }
-.moodio-best-badge {
-    background: #155dfc; color: #fff; font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 4px; margin-left: 6px;
-}
-/* Per-emotion table */
-.moodio-emo-card {
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
-    box-shadow: rgba(0,0,0,0.04) 0px 1px 2px; overflow: hidden;
-}
-.moodio-emo-head {
-    display: grid; grid-template-columns: 130px 1fr 90px 70px;
-    padding: 10px 20px; background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
-    font-size: 11px; font-weight: 700; color: #6a7282;
-    text-transform: uppercase; letter-spacing: 0.7px;
-}
-.moodio-emo-row {
-    display: grid; grid-template-columns: 130px 1fr 90px 70px;
-    padding: 14px 20px; border-bottom: 1px solid #f3f4f6; align-items: center;
-}
-.moodio-emo-row:last-child { border-bottom: none; background: #fafafa; }
-.moodio-emo-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
-.moodio-mini-bars { display: flex; flex-direction: column; gap: 5px; }
-.moodio-mini-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
-.moodio-mini-lbl { width: 56px; color: #6a7282; }
-.moodio-mini-bg { flex: 1; height: 6px; background: #f3f4f6; border-radius: 3px; overflow: hidden; }
-.moodio-mini-fill { height: 100%; border-radius: 3px; background: linear-gradient(to right, #155dfc, #4f7dff); animation: moodioGrow 0.6s cubic-bezier(0.22,1,0.36,1) both; }
-.moodio-mini-val { width: 30px; text-align: right; font-family: 'IBM Plex Mono', monospace; color: #6a7282; }
-.moodio-f1-ring {
-    width: 40px; height: 40px; border-radius: 50%;
-    background: conic-gradient(var(--clr) var(--pct), #f3f4f6 0);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 9px; font-weight: 700; font-family: 'IBM Plex Mono', monospace;
-    color: var(--clr); box-shadow: inset 0 0 0 7px #fff;
-}
-.moodio-f1-wrap { display: flex; align-items: center; gap: 8px; }
-.moodio-f1-val { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 700; }
-.moodio-samples { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #99a1af; }
-</style>
+# ── Header HTML (signature: the three-emotion spectrum) ───────────────────────
 
-<div class="moodio-report">
-  <hr class="moodio-divider">
-
-  <div class="moodio-section-label">Model Performance</div>
-
-  <!-- Stat boxes -->
-  <div class="moodio-stats">
-    <div class="moodio-stat">
-      <div class="moodio-stat-val">64.1%</div>
-      <div class="moodio-stat-key">Mean Accuracy</div>
-      <div class="moodio-stat-sub">± 0.071 · 5 folds</div>
-    </div>
-    <div class="moodio-stat">
-      <div class="moodio-stat-val">0.631</div>
-      <div class="moodio-stat-key">Macro F1</div>
-      <div class="moodio-stat-sub">± 0.077 · 5 folds</div>
-    </div>
-    <div class="moodio-stat">
-      <div class="moodio-stat-val">77.8%</div>
-      <div class="moodio-stat-key">Best Single Fold</div>
-      <div class="moodio-stat-sub">Macro F1: 0.777</div>
-    </div>
-    <div class="moodio-stat green">
-      <div class="moodio-stat-val">+18.1</div>
-      <div class="moodio-stat-key">Gain vs Zero-shot</div>
-      <div class="moodio-stat-gain">46% → 64.1%</div>
-    </div>
-  </div>
-
-  <!-- Progression chart -->
-  <div class="moodio-prog-card">
-    <div class="moodio-prog-head">
-      <span class="moodio-prog-head-title">Development Progression</span>
-      <span class="moodio-prog-head-sub">Mean Accuracy across 5 folds</span>
-    </div>
-    <div class="moodio-prog-row">
-      <span class="moodio-prog-num">1</span>
-      <span class="moodio-prog-name">Zero-shot (no fine-tuning)</span>
-      <div class="moodio-prog-bar-bg"><div class="moodio-prog-bar" style="width:46%"></div></div>
-      <span class="moodio-prog-acc">46.0%</span>
-    </div>
-    <div class="moodio-prog-row">
-      <span class="moodio-prog-num">2</span>
-      <span class="moodio-prog-name">Fine-tune head only</span>
-      <div class="moodio-prog-bar-bg"><div class="moodio-prog-bar" style="width:55.8%"></div></div>
-      <span class="moodio-prog-acc">55.8%</span>
-    </div>
-    <div class="moodio-prog-row">
-      <span class="moodio-prog-num">3</span>
-      <span class="moodio-prog-name">+ last 2 Transformer layers</span>
-      <div class="moodio-prog-bar-bg"><div class="moodio-prog-bar" style="width:57.2%"></div></div>
-      <span class="moodio-prog-acc">57.2%</span>
-    </div>
-    <div class="moodio-prog-row">
-      <span class="moodio-prog-num">4</span>
-      <span class="moodio-prog-name">+ augmentation ×2 (speed + drop)</span>
-      <div class="moodio-prog-bar-bg"><div class="moodio-prog-bar" style="width:58%"></div></div>
-      <span class="moodio-prog-acc">58.0%</span>
-    </div>
-    <div class="moodio-prog-row best">
-      <span class="moodio-prog-num best-num">5</span>
-      <span class="moodio-prog-name best-name">
-        + augmentation ×3 + label smoothing
-        <span class="moodio-best-badge">BEST</span>
-      </span>
-      <div class="moodio-prog-bar-bg"><div class="moodio-prog-bar best-bar" style="width:64.1%"></div></div>
-      <span class="moodio-prog-acc best-acc">64.1%</span>
-    </div>
-  </div>
-
-  <!-- Per-emotion table -->
-  <div class="moodio-section-label" style="margin-top:32px;">Per-Emotion Breakdown</div>
-  <div class="moodio-emo-card">
-    <div class="moodio-emo-head">
-      <span>Emotion</span><span>Precision / Recall</span><span>F1 Score</span><span>Samples</span>
-    </div>
-
-    <!-- Angry -->
-    <div class="moodio-emo-row">
-      <div class="moodio-emo-name">😠 Angry</div>
-      <div class="moodio-mini-bars">
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Precision</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:69%;animation-delay:0.05s"></div></div>
-          <span class="moodio-mini-val">0.69</span>
-        </div>
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Recall</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:55%;animation-delay:0.10s;opacity:0.5"></div></div>
-          <span class="moodio-mini-val">0.55</span>
-        </div>
-      </div>
-      <div class="moodio-f1-wrap">
-        <div class="moodio-f1-ring" style="--clr:#f59e0b;--pct:61%">0.61</div>
-        <span class="moodio-f1-val" style="color:#f59e0b;">0.61</span>
-      </div>
-      <span class="moodio-samples">87</span>
-    </div>
-
-    <!-- Happy -->
-    <div class="moodio-emo-row">
-      <div class="moodio-emo-name">😄 Happy</div>
-      <div class="moodio-mini-bars">
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Precision</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:56%;animation-delay:0.15s"></div></div>
-          <span class="moodio-mini-val">0.56</span>
-        </div>
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Recall</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:63%;animation-delay:0.20s;opacity:0.5"></div></div>
-          <span class="moodio-mini-val">0.63</span>
-        </div>
-      </div>
-      <div class="moodio-f1-wrap">
-        <div class="moodio-f1-ring" style="--clr:#ef4444;--pct:59%">0.59</div>
-        <span class="moodio-f1-val" style="color:#ef4444;">0.59</span>
-      </div>
-      <span class="moodio-samples">86</span>
-    </div>
-
-    <!-- Sad -->
-    <div class="moodio-emo-row">
-      <div class="moodio-emo-name">😢 Sad</div>
-      <div class="moodio-mini-bars">
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Precision</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:70%;animation-delay:0.25s"></div></div>
-          <span class="moodio-mini-val">0.70</span>
-        </div>
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Recall</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:75%;animation-delay:0.30s;opacity:0.5"></div></div>
-          <span class="moodio-mini-val">0.75</span>
-        </div>
-      </div>
-      <div class="moodio-f1-wrap">
-        <div class="moodio-f1-ring" style="--clr:#16a34a;--pct:72%">0.72</div>
-        <span class="moodio-f1-val" style="color:#16a34a;">0.72</span>
-      </div>
-      <span class="moodio-samples">87</span>
-    </div>
-
-    <!-- Macro Avg -->
-    <div class="moodio-emo-row">
-      <div class="moodio-emo-name" style="color:#6a7282;font-size:13px;">Macro Avg</div>
-      <div class="moodio-mini-bars">
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Precision</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:65%;animation-delay:0.35s"></div></div>
-          <span class="moodio-mini-val">0.65</span>
-        </div>
-        <div class="moodio-mini-row">
-          <span class="moodio-mini-lbl">Recall</span>
-          <div class="moodio-mini-bg"><div class="moodio-mini-fill" style="width:64%;animation-delay:0.40s;opacity:0.5"></div></div>
-          <span class="moodio-mini-val">0.64</span>
-        </div>
-      </div>
-      <div class="moodio-f1-wrap">
-        <div class="moodio-f1-ring" style="--clr:#155dfc;--pct:64%">0.64</div>
-        <span class="moodio-f1-val" style="color:#155dfc;">0.64</span>
-      </div>
-      <span class="moodio-samples" style="color:#4a5565;font-weight:700;">260</span>
-    </div>
-  </div>
-</div>
+HEADER_HTML = """
+<div class="moodio-eyebrow">Hebrew · Speech Emotion</div>
+<h1 class="moodio-wordmark">Moodio<span class="dot">.</span></h1>
+<div class="moodio-spectrum" aria-hidden="true"></div>
+<div class="moodio-scale"><span>Sad</span><span>Happy</span><span>Angry</span></div>
+<p class="moodio-lede">Record or upload a short Hebrew clip. A fine-tuned wav2vec2 model reads the feeling carried in the voice.</p>
 """
+
 
 with gr.Blocks(css=CSS, title="Moodio") as demo:
-    gr.HTML(HERO_HTML)
-
-    with gr.Column(elem_classes="moodio-body"):
-        gr.HTML('<div class="moodio-section-label">Try it</div>')
+    with gr.Column(elem_id="moodio-app"):
+        gr.HTML(HEADER_HTML)
         audio_input = gr.Audio(
             sources=["microphone", "upload"],
-            type="numpy",
+            type="filepath",
             label="Record or upload Hebrew speech (3–10 seconds)",
+            elem_id="moodio-audio",
         )
-        classify_btn = gr.Button("🎙 Classify Emotion", variant="primary", size="lg")
-        label_output = gr.Label(num_top_classes=3, label="Prediction")
-        gr.HTML(REPORT_HTML)
+        classify_btn = gr.Button(
+            "Read the emotion", variant="primary", size="lg", elem_id="moodio-btn"
+        )
+        label_output = gr.Label(
+            num_top_classes=3, label="Prediction", elem_id="moodio-out"
+        )
 
     classify_btn.click(fn=infer, inputs=audio_input, outputs=label_output)
 

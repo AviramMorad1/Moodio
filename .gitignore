@@ -1,0 +1,10 @@
+.venv/
+results_aug/
+Records/
+Records_16k/
+__pycache__/
+*.pyc
+.claude/
+.superpowers/
+docs/
+tests/

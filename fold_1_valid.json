@@ -1,0 +1,272 @@
+{
+    "19_male_angry_home": {
+        "wav": "{data_root}/19_male_angry_home.wav",
+        "length": 2.1735,
+        "emo": "ang"
+    },
+    "19_male_angry_weather": {
+        "wav": "{data_root}/19_male_angry_weather.wav",
+        "length": 1.9935,
+        "emo": "ang"
+    },
+    "19_male_angry_work": {
+        "wav": "{data_root}/19_male_angry_work.wav",
+        "length": 1.4735,
+        "emo": "ang"
+    },
+    "19_male_happy_home": {
+        "wav": "{data_root}/19_male_happy_home.wav",
+        "length": 1.6535,
+        "emo": "hap"
+    },
+    "19_male_happy_weather": {
+        "wav": "{data_root}/19_male_happy_weather.wav",
+        "length": 1.9535,
+        "emo": "hap"
+    },
+    "19_male_happy_work": {
+        "wav": "{data_root}/19_male_happy_work.wav",
+        "length": 1.5335,
+        "emo": "hap"
+    },
+    "19_male_sad_home": {
+        "wav": "{data_root}/19_male_sad_home.wav",
+        "length": 2.7135,
+        "emo": "sad"
+    },
+    "19_male_sad_weather": {
+        "wav": "{data_root}/19_male_sad_weather.wav",
+        "length": 2.1935,
+        "emo": "sad"
+    },
+    "19_male_sad_work": {
+        "wav": "{data_root}/19_male_sad_work.wav",
+        "length": 2.0335,
+        "emo": "sad"
+    },
+    "22_male_angry_home": {
+        "wav": "{data_root}/22_male_angry_home.wav",
+        "length": 1.3535,
+        "emo": "ang"
+    },
+    "22_male_angry_weather": {
+        "wav": "{data_root}/22_male_angry_weather.wav",
+        "length": 1.8935,
+        "emo": "ang"
+    },
+    "22_male_angry_work": {
+        "wav": "{data_root}/22_male_angry_work.wav",
+        "length": 1.9535,
+        "emo": "ang"
+    },
+    "22_male_happy_home": {
+        "wav": "{data_root}/22_male_happy_home.wav",
+        "length": 1.3335,
+        "emo": "hap"
+    },
+    "22_male_happy_weather": {
+        "wav": "{data_root}/22_male_happy_weather.wav",
+        "length": 1.4535,
+        "emo": "hap"
+    },
+    "22_male_happy_work": {
+        "wav": "{data_root}/22_male_happy_work.wav",
+        "length": 1.3935,
+        "emo": "hap"
+    },
+    "22_male_sad_home": {
+        "wav": "{data_root}/22_male_sad_home.wav",
+        "length": 1.8535,
+        "emo": "sad"
+    },
+    "22_male_sad_weather": {
+        "wav": "{data_root}/22_male_sad_weather.wav",
+        "length": 1.8535,
+        "emo": "sad"
+    },
+    "22_male_sad_work": {
+        "wav": "{data_root}/22_male_sad_work.wav",
+        "length": 1.6535,
+        "emo": "sad"
+    },
+    "24_female_angry_home": {
+        "wav": "{data_root}/24_female_angry_home.wav",
+        "length": 3.0335,
+        "emo": "ang"
+    },
+    "24_female_angry_weather": {
+        "wav": "{data_root}/24_female_angry_weather.wav",
+        "length": 3.1535,
+        "emo": "ang"
+    },
+    "24_female_angry_work": {
+        "wav": "{data_root}/24_female_angry_work.wav",
+        "length": 2.7335,
+        "emo": "ang"
+    },
+    "24_female_happy_home": {
+        "wav": "{data_root}/24_female_happy_home.wav",
+        "length": 2.8135,
+        "emo": "hap"
+    },
+    "24_female_happy_weather": {
+        "wav": "{data_root}/24_female_happy_weather.wav",
+        "length": 2.8535,
+        "emo": "hap"
+    },
+    "24_female_happy_work": {
+        "wav": "{data_root}/24_female_happy_work.wav",
+        "length": 2.9935,
+        "emo": "hap"
+    },
+    "24_female_sad_home": {
+        "wav": "{data_root}/24_female_sad_home.wav",
+        "length": 3.3135,
+        "emo": "sad"
+    },
+    "24_female_sad_weather": {
+        "wav": "{data_root}/24_female_sad_weather.wav",
+        "length": 3.4935,
+        "emo": "sad"
+    },
+    "24_female_sad_work": {
+        "wav": "{data_root}/24_female_sad_work.wav",
+        "length": 2.9935,
+        "emo": "sad"
+    },
+    "25_male_angry_home": {
+        "wav": "{data_root}/25_male_angry_home.wav",
+        "length": 3.1735,
+        "emo": "ang"
+    },
+    "25_male_angry_weather": {
+        "wav": "{data_root}/25_male_angry_weather.wav",
+        "length": 3.3735,
+        "emo": "ang"
+    },
+    "25_male_angry_work": {
+        "wav": "{data_root}/25_male_angry_work.wav",
+        "length": 2.8335,
+        "emo": "ang"
+    },
+    "25_male_happy_home": {
+        "wav": "{data_root}/25_male_happy_home.wav",
+        "length": 3.0935,
+        "emo": "hap"
+    },
+    "25_male_happy_weather": {
+        "wav": "{data_root}/25_male_happy_weather.wav",
+        "length": 3.5735,
+        "emo": "hap"
+    },
+    "25_male_happy_work": {
+        "wav": "{data_root}/25_male_happy_work.wav",
+        "length": 2.8535,
+        "emo": "hap"
+    },
+    "25_male_sad_home": {
+        "wav": "{data_root}/25_male_sad_home.wav",
+        "length": 3.3335,
+        "emo": "sad"
+    },
+    "25_male_sad_weather": {
+        "wav": "{data_root}/25_male_sad_weather.wav",
+        "length": 3.3535,
+        "emo": "sad"
+    },
+    "25_male_sad_work": {
+        "wav": "{data_root}/25_male_sad_work.wav",
+        "length": 3.0135,
+        "emo": "sad"
+    },
+    "6_female_angry_home": {
+        "wav": "{data_root}/6_female_angry_home.wav",
+        "length": 2.4935,
+        "emo": "ang"
+    },
+    "6_female_angry_weather": {
+        "wav": "{data_root}/6_female_angry_weather.wav",
+        "length": 2.5535,
+        "emo": "ang"
+    },
+    "6_female_angry_work": {
+        "wav": "{data_root}/6_female_angry_work.wav",
+        "length": 2.4535,
+        "emo": "ang"
+    },
+    "6_female_happy_home": {
+        "wav": "{data_root}/6_female_happy_home.wav",
+        "length": 2.2535,
+        "emo": "hap"
+    },
+    "6_female_happy_weather": {
+        "wav": "{data_root}/6_female_happy_weather.wav",
+        "length": 2.5535,
+        "emo": "hap"
+    },
+    "6_female_happy_work": {
+        "wav": "{data_root}/6_female_happy_work.wav",
+        "length": 2.2135,
+        "emo": "hap"
+    },
+    "6_female_sad_home": {
+        "wav": "{data_root}/6_female_sad_home.wav",
+        "length": 2.5535,
+        "emo": "sad"
+    },
+    "6_female_sad_weather": {
+        "wav": "{data_root}/6_female_sad_weather.wav",
+        "length": 2.8335,
+        "emo": "sad"
+    },
+    "6_female_sad_work": {
+        "wav": "{data_root}/6_female_sad_work.wav",
+        "length": 2.5735,
+        "emo": "sad"
+    },
+    "7_male_angry_home": {
+        "wav": "{data_root}/7_male_angry_home.wav",
+        "length": 2.117875,
+        "emo": "ang"
+    },
+    "7_male_angry_weather": {
+        "wav": "{data_root}/7_male_angry_weather.wav",
+        "length": 2.557875,
+        "emo": "ang"
+    },
+    "7_male_angry_work": {
+        "wav": "{data_root}/7_male_angry_work.wav",
+        "length": 2.937875,
+        "emo": "ang"
+    },
+    "7_male_happy_home": {
+        "wav": "{data_root}/7_male_happy_home.wav",
+        "length": 2.657875,
+        "emo": "hap"
+    },
+    "7_male_happy_weather": {
+        "wav": "{data_root}/7_male_happy_weather.wav",
+        "length": 2.517875,
+        "emo": "hap"
+    },
+    "7_male_happy_work": {
+        "wav": "{data_root}/7_male_happy_work.wav",
+        "length": 2.897875,
+        "emo": "hap"
+    },
+    "7_male_sad_home": {
+        "wav": "{data_root}/7_male_sad_home.wav",
+        "length": 3.037875,
+        "emo": "sad"
+    },
+    "7_male_sad_weather": {
+        "wav": "{data_root}/7_male_sad_weather.wav",
+        "length": 2.937875,
+        "emo": "sad"
+    },
+    "7_male_sad_work": {
+        "wav": "{data_root}/7_male_sad_work.wav",
+        "length": 3.137875,
+        "emo": "sad"
+    }
+}

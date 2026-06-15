@@ -1,0 +1,8 @@
+numpy
+soundfile
+torch
+torchaudio
+scipy
+speechbrain
+gradio
+HyperPyYAML

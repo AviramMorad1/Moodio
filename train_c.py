@@ -39,7 +39,12 @@ CLASS_WEIGHTS     = torch.tensor([1.0, 1.5, 1.0])  # upweight happy (weakest cla
 
 TARGET_SR = 16_000
 
-device = "cuda" if torch.cuda.is_available() else "cpu"
+if torch.cuda.is_available():
+    device = "cuda"
+elif torch.backends.mps.is_available():
+    device = "mps"
+else:
+    device = "cpu"
 print(f"Device: {device}\n")
 
 # Data augmentation functions

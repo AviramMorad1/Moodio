@@ -14,7 +14,13 @@ from speechbrain.inference.interfaces import foreign_class
 BEST_FOLD   = 0          # change to whichever fold had highest test accuracy
 TARGET_SR   = 16_000
 LABEL_NAMES = ["angry", "happy", "sad"]
-device      = "cuda" if torch.cuda.is_available() else "cpu"
+if torch.cuda.is_available():
+    device = "cuda"
+elif torch.backends.mps.is_available():
+    device = "mps"
+else:
+    device = "cpu"
+
 
 # ── Classifier ────────────────────────────────────────────────────────────────
 
@@ -267,4 +273,4 @@ with gr.Blocks(css=CSS, title="Moodio") as demo:
     classify_btn.click(fn=infer, inputs=audio_input, outputs=label_output)
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(server_name="0.0.0.0", share=True)

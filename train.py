@@ -11,7 +11,28 @@ from pathlib import Path
 from scipy import signal as scipy_signal
 from torch.utils.data import Dataset, DataLoader
 from sklearn.metrics import classification_report, f1_score
-from speechbrain.inference.interfaces import foreign_class
+from speechbrain.inference.interfaces import foreign_class, Pretrained
+
+# Monkeypatch Pretrained to support "mps" (and other devices like "xpu", "npu") on speechbrain 1.1.0+
+@property
+def device_type_prop(self):
+    if hasattr(self, "_device_type"):
+        return self._device_type
+    dev = getattr(self, "device", "cpu")
+    if dev is None:
+        return "cpu"
+    if "cuda" in dev:
+        return "cuda"
+    if "mps" in dev:
+        return "mps"
+    return "cpu"
+
+@device_type_prop.setter
+def device_type_prop(self, val):
+    self._device_type = val
+
+Pretrained.device_type = device_type_prop
+
 
 DATA_ROOT    = "Records_16k"
 N_FOLDS      = 5
@@ -25,7 +46,7 @@ MIN_EPOCHS   = 20
 GRAD_CLIP    = 1.0
 DROPOUT          = 0.3
 UNFREEZE_LAYERS  = 2
-RESULTS_DIR      = Path("results_weighted")
+RESULTS_DIR      = Path("results_test")
 APPROACH_A_DIR   = Path("results")
 
 LABEL_MAP    = {"ang": 0, "hap": 1, "sad": 2}

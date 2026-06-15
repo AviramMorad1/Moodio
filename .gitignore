@@ -8,3 +8,6 @@ __pycache__/
 .superpowers/
 docs/
 tests/
+*.pem
+/wav2vec2_checkpoints/
+.vscode/

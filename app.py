@@ -7,7 +7,28 @@ import torch
 import torch.nn as nn
 from pathlib import Path
 from scipy import signal as scipy_signal
-from speechbrain.inference.interfaces import foreign_class
+from speechbrain.inference.interfaces import foreign_class, Pretrained
+
+# Monkeypatch Pretrained to support "mps" (and other devices like "xpu", "npu") on speechbrain 1.1.0+
+@property
+def device_type_prop(self):
+    if hasattr(self, "_device_type"):
+        return self._device_type
+    dev = getattr(self, "device", "cpu")
+    if dev is None:
+        return "cpu"
+    if "cuda" in dev:
+        return "cuda"
+    if "mps" in dev:
+        return "mps"
+    return "cpu"
+
+@device_type_prop.setter
+def device_type_prop(self, val):
+    self._device_type = val
+
+Pretrained.device_type = device_type_prop
+
 
 # ── Config ────────────────────────────────────────────────────────────────────
 
@@ -131,15 +152,50 @@ import gradio as gr
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
+/* ── Theme Definitions ─────────────────────────────────────────────────── */
+.gradio-container {
+    --bg-color: #f6f5f2;
+    --glow-color: rgba(59,130,246,0.06);
+    --text-color: #15171c;
+    --text-subdued: #6b7078;
+    --card-bg: #ffffff;
+    --card-border: #e4e2dc;
+    --card-hover-border: #cfccc3;
+    --btn-bg: #15171c;
+    --btn-text: #ffffff;
+    --btn-hover-bg: #000000;
+    --btn-hover-text: #ffffff;
+    --btn-hover-shadow: rgba(245,163,18,0.4);
+    --btn-hover-border: rgba(245,163,18,0.5);
+}
+
+.dark,
+.dark .gradio-container,
+.gradio-container.dark {
+    --bg-color: #0b0f19;
+    --glow-color: rgba(59,130,246,0.18);
+    --text-color: #f3f4f6;
+    --text-subdued: #9ca3af;
+    --card-bg: #161b26;
+    --card-border: #232d3f;
+    --card-hover-border: #3b82f6;
+    --btn-bg: #ffffff;
+    --btn-text: #0b0f19;
+    --btn-hover-bg: #f5a312;
+    --btn-hover-text: #0b0f19;
+    --btn-hover-shadow: rgba(245,163,18,0.6);
+    --btn-hover-border: rgba(245,163,18,0.8);
+}
+
 /* ── Canvas ──────────────────────────────────────────────────────────────── */
 body, .gradio-container {
     font-family: system-ui, -apple-system, sans-serif !important;
-    color: #15171c;
+    color: var(--text-color) !important;
 }
 .gradio-container {
-    background: #f6f5f2 !important;
+    background: var(--bg-color) !important;
     background-image:
-        radial-gradient(ellipse 70% 45% at 50% -6%, rgba(59,130,246,0.06), transparent 60%);
+        radial-gradient(ellipse 70% 45% at 50% -6%, var(--glow-color), transparent 60%) !important;
     padding: 0 !important;
     max-width: 100% !important;
 }
@@ -152,12 +208,12 @@ footer { display: none !important; }
 .moodio-eyebrow {
     font-family: 'IBM Plex Mono', monospace;
     font-size: 11px; font-weight: 500; letter-spacing: 3.5px;
-    text-transform: uppercase; color: #8a8d93; margin-bottom: 18px;
+    text-transform: uppercase; color: var(--text-subdued); margin-bottom: 18px;
 }
 .moodio-wordmark {
     font-family: 'Space Grotesk', sans-serif;
     font-size: 64px; font-weight: 700; line-height: 1;
-    letter-spacing: -2.5px; color: #15171c; margin: 0;
+    letter-spacing: -2.5px; color: var(--text-color); margin: 0;
 }
 .moodio-wordmark .dot { color: #f5a312; }
 .moodio-spectrum {
@@ -182,7 +238,7 @@ footer { display: none !important; }
 .moodio-scale span:nth-child(2) { color: #c47e0a; }
 .moodio-scale span:nth-child(3) { color: #dc2626; }
 .moodio-lede {
-    font-size: 15px; line-height: 1.6; color: #5b6068; max-width: 420px; margin: 0 0 40px;
+    font-size: 15px; line-height: 1.6; color: var(--text-subdued); max-width: 420px; margin: 0 0 40px;
 }
 
 /* ── Gradio component overrides (scoped) ─────────────────────────────────── */
@@ -190,22 +246,35 @@ footer { display: none !important; }
 #moodio-app .gr-group, #moodio-app .gradio-group {
     background: transparent !important; border: none !important; box-shadow: none !important;
 }
-#moodio-app label, #moodio-app .label-wrap span,
-#moodio-app span[data-testid="block-info"] {
-    color: #6b7078 !important; font-family: 'IBM Plex Mono', monospace !important;
-    font-size: 11px !important; letter-spacing: 0.5px !important;
+
+#moodio-app label, 
+#moodio-app .label-wrap span,
+#moodio-app span[data-testid="block-info"],
+#moodio-app .block-title,
+#moodio-app [class*="block-title"] {
+    color: var(--text-subdued) !important; 
+    font-family: 'IBM Plex Mono', monospace !important;
+    font-size: 11px !important; 
+    letter-spacing: 0.5px !important;
+    background: transparent !important;
+    background-color: transparent !important;
 }
+
 #moodio-audio {
-    background: #ffffff !important;
-    border: 1px solid #e4e2dc !important;
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
     border-radius: 14px !important;
     box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
     transition: border-color .25s ease, box-shadow .25s ease;
 }
-#moodio-audio:hover { border-color: #cfccc3 !important; box-shadow: 0 4px 16px -8px rgba(0,0,0,0.12) !important; }
+#moodio-audio:hover { 
+    border-color: var(--card-hover-border) !important; 
+    box-shadow: 0 4px 16px -8px rgba(0,0,0,0.12) !important; 
+}
 
 #moodio-btn {
-    background: #15171c !important; color: #ffffff !important;
+    background: var(--btn-bg) !important; 
+    color: var(--btn-text) !important;
     font-family: 'Space Grotesk', sans-serif !important;
     font-weight: 700 !important; font-size: 15px !important; letter-spacing: -0.2px;
     border: none !important; border-radius: 12px !important;
@@ -213,25 +282,53 @@ footer { display: none !important; }
     transition: transform .15s ease, box-shadow .25s ease, background .2s ease;
 }
 #moodio-btn:hover {
-    transform: translateY(-1px); background: #000 !important;
-    box-shadow: 0 12px 28px -10px rgba(245,163,18,0.4), 0 0 0 1px rgba(245,163,18,0.5) !important;
+    transform: translateY(-1px); 
+    background: var(--btn-hover-bg) !important;
+    color: var(--btn-hover-text) !important;
+    box-shadow: 0 12px 28px -10px var(--btn-hover-shadow), 0 0 0 1px var(--btn-hover-border) !important;
 }
 
 #moodio-out {
-    background: #ffffff !important;
-    border: 1px solid #e4e2dc !important;
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
     border-radius: 14px !important;
     box-shadow: 0 1px 2px rgba(0,0,0,0.03) !important;
     margin-top: 8px;
 }
+
 /* Top predicted class (large heading inside the Label) */
-#moodio-out .output-class, #moodio-out .label-wrap > span:first-child {
-    color: #15171c !important; font-family: 'Space Grotesk', sans-serif !important;
+#moodio-out .output-class, 
+#moodio-out .label-wrap > span:first-child,
+#moodio-out [class*="output-class"] {
+    color: var(--text-color) !important; 
+    font-family: 'Space Grotesk', sans-serif !important;
 }
+
 /* Per-class confidence rows */
-#moodio-out .bar { background: linear-gradient(90deg, #2563eb, #f5a312) !important; opacity: 1 !important; }
-#moodio-out .label-wrap .label, #moodio-out .label-wrap span {
-    color: #15171c !important; font-weight: 500 !important;
+#moodio-out .bar { 
+    background: linear-gradient(90deg, #2563eb, #f5a312) !important; 
+    opacity: 1 !important; 
+}
+
+/* Ensure all confidence labels, names, and percentage texts are visible and styled correctly */
+#moodio-out .label-wrap,
+#moodio-out .label-wrap .label,
+#moodio-out .label-wrap span,
+#moodio-out .label,
+#moodio-out .confidence,
+#moodio-out [class*="label"],
+#moodio-out [class*="confidence"],
+#moodio-out [class*="row"] {
+    color: var(--text-color) !important; 
+    font-weight: 500 !important;
+}
+
+/* Hover/active styles for confidence rows to highlight them in a clean orange theme */
+#moodio-out [class*="row"]:hover *,
+#moodio-out [class*="label"]:hover,
+#moodio-out [class*="confidence"]:hover,
+#moodio-out .label-wrap:hover span {
+    color: #f5a312 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -273,4 +370,16 @@ with gr.Blocks(css=CSS, title="Moodio") as demo:
     classify_btn.click(fn=infer, inputs=audio_input, outputs=label_output)
 
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", share=True)
+    import os
+    ssl_cert = "cert.pem" if os.path.exists("cert.pem") else None
+    ssl_key = "key.pem" if os.path.exists("key.pem") else None
+    
+    demo.launch(
+        server_name="0.0.0.0",
+        share=True,
+        ssl_certfile=ssl_cert,
+        ssl_keyfile=ssl_key,
+        ssl_verify=False,
+    )
+
+
